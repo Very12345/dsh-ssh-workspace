@@ -39,7 +39,8 @@ export function apply(ctx){
    await record.group.await();await Promise.all(record.children.map(child=>child.await()));
    if(!record.definition)throw new Error('Remote Bash tool did not activate');
    // A scoped override keeps other tools and native permissions in place.
-   const inherited=tools.get('pwsh',agent);if(inherited)record.restriction=tools.restrict({deny:['pwsh']});
+   // PTC exposes run_code at the root in 0.3. Restrict the underlying scoped registration.
+   const inherited=(tools.registrations??tools).get('pwsh',agent);if(inherited)record.restriction=tools.restrict({deny:['pwsh']});
    record.registration=tools.register(record.definition);
    const scope=scopeOf(agent.ctx);
    record.prompt=agent.ctx.on('system-prompt/assemble',(assembly,context)=>context.scope!==scope?assembly:{...assembly,sections:assembly.sections.filter(s=>s.name!=='tool:pwsh')});

@@ -31,16 +31,23 @@ try{
  const prefix=process.env.DSH_TEST_EXPOSE_INTERNALS==='1'?['--expose-internals']:[];
  child=spawn(executable,[...prefix,cli,'--profile','web','--port','0','--no-open'],{env,cwd:home,windowsHide:true,stdio:['ignore','pipe','pipe']});
  const capture=data=>output=(output+String(data)).slice(-300000);child.stdout.on('data',capture);child.stderr.on('data',capture);
- let origin;const deadline=Date.now()+30000;
+ let headers={},origin;const deadline=Date.now()+30000;
  while(Date.now()<deadline&&child.exitCode===null){
-  for(const match of output.matchAll(/https?:\/\/(?:127\.0\.0\.1|localhost):\d+/g)){
-   try{const response=await fetch(match[0]+'/fixture/state',{signal:AbortSignal.timeout(500)});if(response.ok){origin=match[0];break;}}catch{}
-  }
+   const match=output.match(/dsh web: (http:\/\/127\.0\.0\.1:\d+\/[^\s]+)/);
+  if(match)try{
+   const url=new URL(match[1]);
+   const login=await fetch(url,{redirect:'manual',signal:AbortSignal.timeout(2000)});
+   headers={cookie:login.headers.getSetCookie().map(c=>c.split(';')[0]).join('; ')};
+   await login.body?.cancel();
+   const response=await fetch(url.origin+'/fixture/state',{headers,signal:AbortSignal.timeout(1500)});
+   if(response.ok)origin=url.origin;
+   await response.body?.cancel();
+  }catch{}
   if(origin)break;await new Promise(resolve=>setTimeout(resolve,150));
  }
- assert.ok(origin,'Isolated host did not expose proof endpoint: '+output.slice(-2000));
+ assert.ok(origin,'Isolated host did not expose proof endpoint: '+output.slice(-2000).replace(/token=\S+/g,'token=[test]'));
  const ready=async()=>{
-  const state=await(await fetch(origin+'/fixture/state',{signal:AbortSignal.timeout(3000)})).json();
+  const state=await(await fetch(origin+'/fixture/state',{headers,signal:AbortSignal.timeout(3000)})).json();
   assert.ok(state.packages.some(row=>row.name==='@very12345/dsh-ssh-workspace/provider/manager'&&row.state===2));if(extra)assert.ok(state.packages.some(row=>row.name===extra&&row.state===2));assert.ok(state.sessions.length>0);assert.ok(state.sessions.every(row=>row.state===2));
   assert.deepEqual(state.failures,[]);assert.deepEqual(state.pending,[]);
  };
