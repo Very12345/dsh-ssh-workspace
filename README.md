@@ -1,6 +1,9 @@
 # DSH SSH Workspace
 
-> 0.1.14 支持 DeepSeek Harness 0.3.0-rc.2，同时保留原有的 0.2 兼容范围。
+> 适用于 DSH 0.4.0-rc.1：已更新兼容声明与所需的 0.4 API 迁移，同时保留此前支持的旧版本范围。
+
+
+> 0.1.15 支持 DeepSeek Harness 0.3.0-rc.2，同时保留原有的 0.2 兼容范围。
 
 通过 SSH 在远程 Linux/macOS 电脑上使用 DSH 项目。本机负责界面和会话，远端负责项目文件、搜索和 Bash 命令。
 

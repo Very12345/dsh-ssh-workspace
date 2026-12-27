@@ -94,6 +94,16 @@ function posixPathFromFileUri(uri) {
   if (!posix.isAbsolute(path)) throw new Error(`Agent Host returned a non-absolute file URI: ${uri}`);
   return posix.normalize(path);
 }
+/** DSH 0.4 moved the workspace directory into its default environment. */
+function workspaceMainDirectory(registry, workspace) {
+  if (!workspace) return "";
+  try {
+    const dir = registry?.environments?.mainDirectory?.(workspace.defaultEnvironmentId);
+    if (typeof dir === "string" && dir !== "") return dir;
+  } catch { /* fall back for older hosts */ }
+  return typeof workspace.path === "string" ? workspace.path : "";
+}
+
 var WorkspacePathMapper = class {
   localWorkspace;
   remoteWorkspace;
@@ -1446,7 +1456,7 @@ var RemoteSshManager = class _RemoteSshManager extends Service2 {
       const next=this.snapshot();next.workspaces=next.workspaces.filter(workspace=>workspace.id!==id);
       await this.replaceSettings(next);
       const nativeWorkspace=nativeId && registry?.get(nativeId);
-      if(native && nativeWorkspace && normalizeLocal(resolve2(nativeWorkspace.path))===normalizeLocal(currentRoute.aliasPath))await registry.delete(nativeId);
+      if(native && nativeWorkspace && normalizeLocal(resolve2(workspaceMainDirectory(registry,nativeWorkspace)))===normalizeLocal(currentRoute.aliasPath))await registry.delete(nativeId);
       if(nativeId)this.nativeWorkspaceIds.delete(nativeId);
       await this.cleanupAlias(currentRoute.aliasPath);
       return true;
@@ -1487,7 +1497,7 @@ var RemoteSshManager = class _RemoteSshManager extends Service2 {
     const title = `LOCAL > ${basename(absolute)}`;
     const workspace = await registry.create(absolute, title);
     if (workspace.title !== title) await workspace.setTitle(title);
-    return workspace.path;
+    return workspaceMainDirectory(registry, workspace);
   }
   /** Resolve a tool path/cwd into the only execution world allowed to handle it. */
   route(path, cwd) {
@@ -1665,9 +1675,9 @@ var RemoteSshManager = class _RemoteSshManager extends Service2 {
     if (registry === void 0) return;
     if(reconcileMissing){
       const deleted=new Set(this.current.deletedWorkspaceAliases ?? []);
-      for(const workspace of registry.list())if(deleted.has(normalizeLocal(resolve2(workspace.path)))){
-        await registry.delete(workspace.id);await this.cleanupAlias(workspace.path);
-      }
+      for(const workspace of registry.list()){const dir=workspaceMainDirectory(registry,workspace);if(deleted.has(normalizeLocal(resolve2(dir)))){
+        await registry.delete(workspace.id);await this.cleanupAlias(dir);
+      }}
     }
     let changed=false;
     for (const route of [...this.routeByWorkspaceId.values()]) {
